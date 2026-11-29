@@ -1,17 +1,18 @@
 <template>
-  <div class="w-full h-full relative">
-    <div id="formWrapper" class="w-full overflow-y-auto">
-      <widgets-book-details-edit v-if="mediaType == 'book'" ref="itemDetailsEdit" :library-item="libraryItem" @submit="saveAndClose" />
+  <div class="flex h-full w-full flex-col">
+    <div id="formWrapper" class="min-h-0 flex-1 overflow-y-auto">
+      <widgets-book-details-edit v-if="mediaType == 'book'" ref="itemDetailsEdit" :library-item="libraryItem" @asin-change="asin = $event" @submit="saveAndClose" />
       <widgets-podcast-details-edit v-else ref="itemDetailsEdit" :library-item="libraryItem" @submit="saveAndClose" />
     </div>
 
-    <div class="absolute bottom-0 left-0 w-full py-2 md:py-4 bg-bg" :class="isScrollable ? 'box-shadow-md-up' : 'border-t border-white/5'">
-      <div class="flex items-center px-4">
+    <div class="relative shrink-0 w-full py-2 md:py-4 bg-bg" :class="isScrollable ? 'box-shadow-md-up' : 'border-t border-white/5'">
+      <div class="flex flex-wrap items-center gap-y-2 px-4">
         <ui-tooltip :disabled="!!quickMatching" :text="$getString('MessageQuickMatchDescription', [libraryProvider])" direction="bottom" class="mr-2 md:mr-4">
-          <ui-btn v-if="userIsAdminOrUp" :loading="quickMatching" color="bg-bg" type="button" class="h-full" small @click.stop.prevent="quickMatch">{{ $strings.ButtonQuickMatch }}</ui-btn>
+          <ui-btn v-if="userIsAdminOrUp" :loading="quickMatching" :disabled="fetchingMetadata" color="bg-bg" type="button" class="h-full" small @click.stop.prevent="quickMatch">{{ $strings.ButtonQuickMatch }}</ui-btn>
         </ui-tooltip>
 
-        <ui-btn v-if="userIsAdminOrUp && !isFile" :loading="rescanning" :disabled="isLibraryScanning" color="bg-bg" type="button" class="h-full" small @click.stop.prevent="rescan">{{ $strings.ButtonReScan }}</ui-btn>
+        <ui-btn v-if="userIsAdminOrUp && !isFile" :loading="rescanning" :disabled="isLibraryScanning || fetchingMetadata" color="bg-bg" type="button" class="h-full" small @click.stop.prevent="rescan">{{ $strings.ButtonReScan }}</ui-btn>
+        <ui-btn v-if="mediaType === 'book' && asin" :loading="fetchingMetadata" :disabled="isProcessing || quickMatching || rescanning" color="bg-bg" type="button" class="ml-2 h-full" small @click.stop.prevent="fetchMetadata">{{ $strings.ButtonFetchMetadata }}</ui-btn>
 
         <div class="grow" />
 
@@ -39,7 +40,9 @@ export default {
       resettingProgress: false,
       isScrollable: false,
       rescanning: false,
-      quickMatching: false
+      quickMatching: false,
+      asin: '',
+      fetchingMetadata: false
     }
   },
   computed: {
@@ -84,6 +87,29 @@ export default {
     }
   },
   methods: {
+    async fetchMetadata() {
+      const asin = this.asin
+      const editor = this.$refs.itemDetailsEdit
+      const itemId = this.libraryItemId
+      if (!asin || !editor || this.fetchingMetadata) return
+
+      const audibleProvider = [this.libraryProvider, localStorage.getItem('book-provider')].find((provider) => provider === 'audible' || provider?.startsWith('audible.'))
+      const region = audibleProvider ? audibleProvider.split('.')[1] || 'us' : (localStorage.getItem('audibleRegion') || 'us').toLowerCase()
+      this.fetchingMetadata = true
+      try {
+        const book = await this.$axios.$get('/api/search/books/asin', { params: { asin, region }, timeout: 20000 })
+        if (this.asin === asin && this.libraryItemId === itemId && this.$refs.itemDetailsEdit === editor) {
+          editor.applyFetchedMetadata(book)
+        }
+      } catch (error) {
+        if (this.asin === asin && this.libraryItemId === itemId && this.$refs.itemDetailsEdit === editor) {
+          if (error.response?.status === 404) this.$toast.info(this.$getString('MessageNoSearchResultsFor', [asin]))
+          else this.$toast.error(this.$strings.ToastFailedToMatch)
+        }
+      } finally {
+        this.fetchingMetadata = false
+      }
+    },
     quickMatch() {
       if (this.quickMatching) return
       if (!this.$refs.itemDetailsEdit) return
@@ -146,7 +172,7 @@ export default {
       if (wasUpdated !== null) this.$emit('close')
     },
     async save() {
-      if (this.isProcessing) {
+      if (this.isProcessing || this.fetchingMetadata) {
         return null
       }
       if (!this.$refs.itemDetailsEdit) {
@@ -209,10 +235,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-#formWrapper {
-  height: calc(100% - 80px);
-  max-height: calc(100% - 80px);
-}
-</style>

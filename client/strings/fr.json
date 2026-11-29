@@ -33,6 +33,7 @@
   "ButtonEdit": "Modifier",
   "ButtonEditChapters": "Modifier les chapitres",
   "ButtonEditPodcast": "Modifier les podcasts",
+  "ButtonFetchMetadata": "Récupérer",
   "ButtonEnable": "Activer",
   "ButtonFireAndFail": "Échec de l’action",
   "ButtonFireOnTest": "Déclencher l’événement onTest",

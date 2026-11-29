@@ -1,6 +1,6 @@
 const axios = require('axios').default
 const Logger = require('../Logger')
-const { isValidASIN } = require('../utils/index')
+const { isValidASIN, ValidationError } = require('../utils/index')
 
 class Audible {
   #responseTimeout = 10000
@@ -169,6 +169,18 @@ class Audible {
         })
     }
     return items.filter(Boolean).map((item) => this.cleanResult(item)) || []
+  }
+
+  async lookupByAsin(asin, region) {
+    if (!isValidASIN(asin.toUpperCase())) throw new ValidationError('asin', 'is invalid')
+    if (!Object.hasOwn(this.regionMap, region)) throw new ValidationError('region', 'is invalid')
+
+    const item = await this.asinSearch(asin, region)
+    if (!item) return null
+    const book = this.cleanResult(item)
+    if (item.isAdult == null) delete book.explicit
+    if (item.formatType == null) delete book.abridged
+    return book
   }
 }
 

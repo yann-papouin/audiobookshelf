@@ -101,6 +101,12 @@ export default {
     }
   },
   watch: {
+    'details.asin': {
+      immediate: true,
+      handler(asin) {
+        this.$emit('asin-change', asin?.trim() || '')
+      }
+    },
     libraryItem: {
       immediate: true,
       handler(newVal) {
@@ -148,6 +154,27 @@ export default {
         title: this.details.title,
         author: (this.details.authors || []).map((au) => au.name).join(', ')
       }
+    },
+    applyFetchedMetadata(book) {
+      const fields = ['title', 'subtitle', 'description', 'publishedYear', 'publisher', 'language', 'isbn', 'asin', 'genres', 'tags', 'explicit', 'abridged']
+      const details = Object.fromEntries(fields.filter((field) => book[field] != null && book[field] !== '').map((field) => [field, book[field]]))
+      if (book.author) {
+        details.authors = book.author
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name, index) => this.details.authors.find((author) => author.name === name) || { id: `new-${index}`, name })
+      }
+      if (book.narrator) {
+        details.narrators = book.narrator.split(',').map((name) => name.trim()).filter(Boolean)
+      }
+      if (book.series?.length) {
+        details.series = book.series.map(({ series: name, sequence }, index) => {
+          const existing = this.details.series.find((entry) => entry.name === name)
+          return { id: existing?.id || `new-${index}`, name, sequence }
+        })
+      }
+      this.mapBatchDetails(details)
     },
     mapBatchDetails(batchDetails, mapType = 'overwrite') {
       for (const key in batchDetails) {

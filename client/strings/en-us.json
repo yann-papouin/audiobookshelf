@@ -33,6 +33,7 @@
   "ButtonEdit": "Edit",
   "ButtonEditChapters": "Edit Chapters",
   "ButtonEditPodcast": "Edit Podcast",
+  "ButtonFetchMetadata": "Fetch",
   "ButtonEnable": "Enable",
   "ButtonFireAndFail": "Fire and Fail",
   "ButtonFireOnTest": "Fire onTest event",

@@ -596,13 +596,14 @@ class BookFinder {
       books = await this.getGoogleBooksResults(title, author)
     }
 
-    books.forEach((book) => {
-      if (book.description) {
-        book.description = htmlSanitizer.sanitize(book.description)
-        book.descriptionPlain = htmlSanitizer.stripAllTags(book.description)
-      }
-    })
+    books.forEach(sanitizeBookDescription)
     return books
+  }
+
+  async lookupByAsin(asin, region) {
+    const book = await this.audible.lookupByAsin(asin, region)
+    if (book) sanitizeBookDescription(book)
+    return book
   }
 
   async findCovers(provider, title, author, options = {}) {
@@ -644,6 +645,13 @@ class BookFinder {
   }
 }
 module.exports = new BookFinder()
+
+function sanitizeBookDescription(book) {
+  if (book.description) {
+    book.description = htmlSanitizer.sanitize(book.description)
+    book.descriptionPlain = htmlSanitizer.stripAllTags(book.description)
+  }
+}
 
 function hasSubtitle(title) {
   return title.includes(': ') || title.includes(' - ')

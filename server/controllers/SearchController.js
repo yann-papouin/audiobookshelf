@@ -36,7 +36,7 @@ const providerMap = {
  */
 
 class SearchController {
-  constructor() {}
+  constructor() { }
 
   /**
    * Fetches a library item by ID
@@ -100,6 +100,26 @@ class SearchController {
       if (error instanceof ValidationError || error instanceof NotFoundError) {
         return res.status(error.status).json({ error: error.message })
       }
+      return res.status(500).json({ error: 'Internal server error' })
+    }
+  }
+
+  /**
+   * GET: /api/search/books/asin
+   *
+   * @param {RequestWithUser} req
+   * @param {Response} res
+   */
+  async lookupBookByAsin(req, res) {
+    try {
+      const asin = getQueryParamAsString(req.query, 'asin', '', true).trim()
+      const region = getQueryParamAsString(req.query, 'region', 'us').toLowerCase()
+      const book = await BookFinder.lookupByAsin(asin, region)
+      if (!book) return res.status(404).json({ error: 'Book not found' })
+      return res.json(book)
+    } catch (error) {
+      Logger.error(`[SearchController] lookupBookByAsin: ${error.message}`)
+      if (error instanceof ValidationError) return res.status(error.status).json({ error: error.message })
       return res.status(500).json({ error: 'Internal server error' })
     }
   }
